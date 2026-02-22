@@ -43,6 +43,9 @@ export const RecordAnswer = ({
   isWebCam,
   setIsWebCam,
 }: RecordAnswerProps) => {
+  // ✅ SAFETY CHECK (prevents blank UI)
+  if (!question) return <p className="p-4">No question loaded</p>;
+
   const {
     interimResult,
     isRecording,
@@ -61,7 +64,9 @@ export const RecordAnswer = ({
   const [loading, setLoading] = useState(false);
 
   const { userId } = useAuth();
-  const { interviewId } = useParams();
+
+  // ✅ FIXED PARAM NAME (your route is :id, NOT :interviewId)
+  const { id } = useParams();
 
   const recordUserAnswer = async () => {
     if (isRecording) {
@@ -86,27 +91,12 @@ export const RecordAnswer = ({
     }
   };
 
-  const cleanJsonResponse = (responseText: string) => {
-    let cleanText = responseText.trim();
-    cleanText = cleanText.replace(/(json|```|`)/g, "");
-    return JSON.parse(cleanText);
-  };
-
   const generateResult = async (
     qst: string,
     qstAns: string,
     userAns: string
   ): Promise<AIResponse> => {
     setIsAiGenerating(true);
-
-    const prompt = `
-Question: "${qst}"
-User Answer: "${userAns}"
-Correct Answer: "${qstAns}"
-
-Return JSON:
-{ "ratings": number, "feedback": string }
-`;
 
     try {
       // BACKEND should be used here later
@@ -127,6 +117,17 @@ Return JSON:
 
   const saveUserAnswer = async () => {
     if (!aiResult) return;
+
+    if (!id) {
+      toast.error("Interview ID missing");
+      return;
+    }
+
+    if (!userId) {
+      toast.error("User not logged in");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -144,7 +145,7 @@ Return JSON:
       }
 
       await addDoc(collection(db, "userAnswers"), {
-        mockIdRef: interviewId,
+        mockIdRef: id, // ✅ FIXED
         question: question.question,
         correct_ans: question.answer,
         user_ans: userAnswer,
@@ -170,6 +171,7 @@ Return JSON:
       .filter((r): r is ResultType => typeof r !== "string")
       .map((r) => r.transcript)
       .join(" ");
+
     setUserAnswer(text);
   }, [results]);
 
